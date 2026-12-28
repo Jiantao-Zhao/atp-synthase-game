@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="图文解读 Chen & Grubmüller 2026：F1-ATPase 的最小 chemo-mechanical Markov 模型、4β 构象、14,000+ 模型变体与 Brownian ratchet。">
+<title>F1-ATPase 的最小 Markov 模型 · Chen 2026</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230b1b2c'/%3E%3Ccircle cx='32' cy='16' r='10' fill='%23a78bfa'/%3E%3Ccircle cx='17' cy='40' r='10' fill='%23a78bfa'/%3E%3Ccircle cx='47' cy='40' r='10' fill='%23a78bfa'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%235eead4'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#07111f;
+    --bg2:#0a1728;
+    --panel:#0d1b2c;
+    --panel2:#102338;
+    --line:rgba(148,163,184,.18);
+    --line2:rgba(148,163,184,.28);
+    --text:#e8f0fb;
+    --muted:#9fb0c8;
+    --dim:#6f829a;
+    --cyan:#5eead4;
+    --cyan2:#22d3ee;
+    --purple:#a78bfa;
+    --gold:#fbbf24;
+    --pink:#fb7185;
+    --green:#86efac;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(34,211,238,.12), transparent 60%),
+      radial-gradient(900px 600px at 10% 20%, rgba(167,139,250,.10), transparent 55%),
+      linear-gradient(180deg,#07111f 0%,#081423 45%,#07111f 100%);
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background-image:
+      linear-gradient(rgba(148,163,184,.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,.045) 1px, transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(circle at 50% 20%, black, transparent 78%);
+    z-index:0;
+  }
+  a{color:var(--cyan);text-decoration:none}
+  a:hover{text-decoration:underline}
+  ::selection{background:rgba(94,234,212,.25)}
+  .wrap{width:min(1120px, calc(100% - 40px));margin:0 auto;position:relative;z-index:1}
+  .site-nav{
+    position:sticky;top:0;z-index:20;
+    background:rgba(7,17,31,.78);
+    border-bottom:1px solid var(--line);
+    backdrop-filter:blur(14px);
+  }
+  .nav-inner{display:flex;align-items:center;gap:22px;min-height:58px;overflow-x:auto;scrollbar-width:none}
+  .nav-inner::-webkit-scrollbar{display:none}
+  .brand{display:flex;align-items:center;gap:10px;white-space:nowrap;font-weight:800;letter-spacing:.02em}
+  .brand-mark{width:26px;height:26px;border-radius:50%;background:conic-gradient(var(--purple) 0 33%,#64748b 33% 66%,var(--cyan) 66% 100%);box-shadow:0 0 18px rgba(94,234,212,.25)}
+  .brand small{display:block;color:var(--dim);font-size:10px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;line-height:1.2}
+  .nav-links{display:flex;gap:18px;margin-left:auto;white-space:nowrap;font-size:13px}
+  .nav-links a{color:var(--muted)}
+  .nav-links a:hover{color:var(--text);text-decoration:none}
+  .hero{padding:78px 0 64px}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:42px;align-items:center}
+  .eyebrow,.kicker{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+  .hero h1{font-size:clamp(2.35rem,5.0vw,4.35rem);line-height:1.06;letter-spacing:-.045em;margin:16px 0 22px;font-weight:850}
+  .hero h1 span{display:block;color:transparent;background:linear-gradient(90deg,#c4b5fd,#5eead4 62%,#fbbf24);-webkit-background-clip:text;background-clip:text}
+  .lead{font-size:clamp(1rem,1.55vw,1.20rem);color:#c6d5e8;max-width:650px;margin:0 0 26px}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 30px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid var(--line2);color:var(--text);font-weight:700;font-size:14px;background:rgba(15,31,51,.55)}
+  .btn:hover{text-decoration:none;border-color:rgba(94,234,212,.5);background:rgba(15,31,51,.85)}
+  .btn.primary{background:linear-gradient(135deg,rgba(94,234,212,.2),rgba(167,139,250,.18));border-color:rgba(94,234,212,.45)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);padding-top:20px;gap:14px}
+  .stat b{display:block;font-family:var(--mono);font-size:clamp(1.2rem,2vw,1.65rem);color:var(--text);line-height:1.2}
+  .stat span{display:block;font-size:11px;color:var(--dim);letter-spacing:.04em;margin-top:3px}
+  .hero-art{position:relative;display:flex;align-items:center;justify-content:center;min-height:480px}
+  .hero-art::before{content:"";position:absolute;width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.13),transparent 68%);filter:blur(10px)}
+  .hero-svg{width:100%;max-width:590px;height:auto;position:relative;filter:drop-shadow(0 30px 60px rgba(0,0,0,.35))}
+  .readout{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:rgba(7,17,31,.76);border:1px solid var(--line);border-radius:999px;padding:7px 12px;backdrop-filter:blur(8px);white-space:nowrap}
+  .readout b{font-family:var(--mono);color:var(--cyan);font-size:14px}
+  .readout small{color:var(--dim);font-size:10px;letter-spacing:.06em}
+  .section{padding:74px 0;border-top:1px solid var(--line)}
+  .section-head{display:flex;gap:20px;align-items:flex-start;justify-content:space-between;margin-bottom:34px}
+  .section-head h2{font-size:clamp(1.8rem,3.4vw,2.65rem);line-height:1.15;letter-spacing:-.035em;margin:8px 0 10px;font-weight:850}
+  .section-head p{color:var(--muted);max-width:780px;margin:0}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .card{background:linear-gradient(180deg,rgba(16,35,56,.86),rgba(13,27,44,.86));border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.16)}
+  .card h3{margin:0 0 8px;font-size:1.05rem;line-height:1.35}
+  .card p{margin:0;color:var(--muted);font-size:.95rem}
+  .card .num{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.08em}
+  .card.glow{border-color:rgba(94,234,212,.32);box-shadow:0 0 0 1px rgba(94,234,212,.07),0 22px 60px rgba(0,0,0,.18)}
+  .callout{border-left:3px solid var(--cyan);background:rgba(94,234,212,.06);padding:16px 18px;border-radius:0 14px 14px 0;color:#d4e1f1;margin:22px 0}
+  .callout.gold{border-left-color:var(--gold);background:rgba(251,191,36,.06)}
+  .callout.purple{border-left-color:var(--purple);background:rgba(167,139,250,.06)}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--muted);background:rgba(8,20,35,.5)}
+  .pill.cyan{color:#b7f7ef;border-color:rgba(94,234,212,.3)}
+  .pill.gold{color:#fde68a;border-color:rgba(251,191,36,.3)}
+  .pill.purple{color:#ddd6fe;border-color:rgba(167,139,250,.3)}
+  .mono{font-family:var(--mono)}
+  .muted{color:var(--muted)}
+  .small{font-size:.86rem}
+  .structure-card{padding:18px;background:radial-gradient(circle at 50% 35%,rgba(34,211,238,.10),transparent 62%),linear-gradient(180deg,rgba(16,35,56,.9),rgba(9,20,35,.95))}
+  .structure-img{width:100%;height:auto;display:block;filter:drop-shadow(0 0 22px rgba(96,165,250,.15))}
+  .caption{font-size:11px;color:var(--dim);line-height:1.6;margin-top:8px}
+  .equation{background:#081525;border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin:20px 0;font-family:var(--mono);font-size:clamp(.83rem,1.2vw,1rem);color:#bfe9e3;overflow:auto;line-height:1.9}
+  .equation .dim{color:var(--dim)}
+  .dial-wrap{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:26px;align-items:center}
+  .dial{position:relative;width:100%;aspect-ratio:1;max-width:300px;margin:auto}
+  .dial svg{width:100%;height:100%;display:block;overflow:visible}
+  .angle-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+  .angle-btn{border:1px solid var(--line);background:rgba(8,20,35,.6);color:var(--muted);border-radius:12px;padding:10px 8px;font-family:var(--mono);font-size:13px;cursor:pointer;transition:.2s}
+  .angle-btn:hover,.angle-btn.active{color:var(--text);border-color:rgba(94,234,212,.5);background:rgba(94,234,212,.08)}
+  .angle-readout{font-family:var(--mono);font-size:32px;color:var(--cyan);line-height:1}
+  .angle-readout small{display:block;font-family:var(--sans);font-size:11px;color:var(--dim);letter-spacing:.08em;margin-top:6px}
+  .beta-card{cursor:default;transition:.25s}
+  .beta-card:hover{transform:translateY(-3px);border-color:rgba(167,139,250,.45)}
+  .beta-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .beta-letter{font-family:var(--mono);font-size:34px;line-height:1;color:var(--purple);font-weight:700}
+  .beta-svg{width:100%;height:70px;display:block;margin:6px 0 12px}
+  .beta-svg path{fill:none;stroke:var(--purple);stroke-width:3.2;stroke-linecap:round}
+  .beta-card h3{font-size:1rem}
+  .beta-card p{font-size:.88rem}
+  .state-row{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+  .moves{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}
+  .move{padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(8,20,35,.55);font-size:12px;color:var(--muted)}
+  .path{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap;margin:22px 0}
+  .path-node{flex:1 1 130px;border:1px solid var(--line);border-radius:12px;background:rgba(8,20,35,.55);padding:13px 12px;font-size:12px;color:var(--muted)}
+  .path-node b{display:block;color:var(--text);font-size:13px;margin-bottom:2px}
+  .path-arrow{align-self:center;color:var(--cyan);font-size:18px;font-weight:700}
+  .funnel{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+  .funnel-step{position:relative;border:1px solid var(--line);border-radius:14px;background:rgba(8,20,35,.55);padding:16px}
+  .funnel-step:not(:last-child)::after{content:"→";position:absolute;right:-14px;top:50%;transform:translateY(-50%);color:var(--cyan);font-weight:800;z-index:2;background:var(--bg);padding:0 3px}
+  .funnel-step .n{font-family:var(--mono);font-size:22px;color:var(--cyan)}
+  .funnel-step .label{font-size:12px;color:var(--muted);margin-top:4px}
+  .dot-wrap{position:relative;border:1px solid var(--line);border-radius:18px;background:rgba(8,20,35,.55);padding:12px;margin:20px 0}
+  .dot-wrap canvas{display:block;width:100%;height:220px}
+  .data-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .data-item{border:1px solid var(--line);border-radius:14px;background:rgba(8,20,35,.5);padding:14px}
+  .data-item b{display:block;font-size:13px;margin-bottom:3px}
+  .data-item span{font-size:11px;color:var(--dim)}
+  .ratchet-wrap{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(8,20,35,.8),rgba(8,20,35,.45));padding:12px;margin:18px 0}
+  .ratchet-wrap canvas{display:block;width:100%;height:220px}
+  .ratchet-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .ratchet-controls .status{font-family:var(--mono);font-size:12px;color:var(--cyan)}
+  .limit-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .limit-item{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;background:rgba(8,20,35,.45);padding:14px}
+  .limit-item .x{color:var(--pink);font-family:var(--mono);font-weight:800}
+  .limit-item p{margin:0;font-size:.9rem;color:var(--muted)}
+  .limit-item b{color:var(--text)}
+  .compare{border:1px solid rgba(251,191,36,.25);background:rgba(251,191,36,.045);border-radius:18px;padding:22px}
+  .compare h3{margin:0 0 8px;color:#fde68a}
+  .compare p{color:#d8d1bd;margin:0}
+  .footer{padding:40px 0 60px;border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+  .footer a{color:var(--muted)}
+  .footer .foot-grid{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
+  .reveal{opacity:1;transform:none}
+  .js .reveal{opacity:0;transform:translateY(16px);transition:opacity .7s ease,transform .7s ease}
+  .js .reveal.in{opacity:1;transform:none}
+  @media (max-width:900px){
+    .hero-grid,.grid-2{grid-template-columns:1fr}
+    .hero-art{min-height:380px;order:-1}
+    .hero{padding-top:46px}
+    .grid-3,.grid-4{grid-template-columns:1fr 1fr}
+    .dial-wrap{grid-template-columns:1fr}
+    .funnel{grid-template-columns:1fr 1fr}
+    .funnel-step:nth-child(2)::after{display:none}
+    .stats{grid-template-columns:1fr 1fr}
+    .structure-card{max-width:520px;margin:0 auto}
+  }
+  @media (max-width:560px){
+    .wrap{width:min(100% - 26px,1120px)}
+    .section{padding:52px 0}
+    .grid-3,.grid-4,.limit-grid,.data-grid{grid-template-columns:1fr}
+    .funnel{grid-template-columns:1fr}
+    .funnel-step::after{display:none}
+    .hero-art{min-height:330px}
+    .beta-svg{height:62px}
+    .readout b{font-size:12px}
+    .path-arrow{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    .js .reveal{opacity:1;transform:none;transition:none}
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="页面导航">
+  <div class="wrap nav-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Chen 2026<small>F1 minimal Markov model</small></span></div>
+    <div class="nav-links">
+      <a href="#problem">问题</a>
+      <a href="#states">状态空间</a>
+      <a href="#beta">四个 β</a>
+      <a href="#network">网络</a>
+      <a href="#selection">14k 变体</a>
+      <a href="#results">结果</a>
+      <a href="#limits">边界</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <div class="eyebrow">Model explainer · 2026</div>
+      <h1>F1-ATPase<br><span>最小 Markov 模型</span></h1>
+      <p class="lead">Chen &amp; Grubmüller 把 3 个 β 亚基的构象、核苷酸结合，以及 γ 的 6 个角度，放进同一个可逆的 Markov 网络。它的目标不是再讲一遍 binding-change，而是让热力学、动力学和随机涨落同时在一个模型里工作。</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="#problem">先看它想解决什么 →</a>
+        <a class="btn" href="#results">直接看关键结果</a>
+        <a class="btn" href="https://www.nature.com/articles/s41467-026-73844-0" target="_blank" rel="noopener">Nature Communications 原文 ↗</a>
+      </div>
+      <div class="stats" aria-label="模型关键数字">
+        <div class="stat"><b>6</b><span>γ 取向</span></div>
+        <div class="stat"><b>4</b><span>β 功能构象</span></div>
+        <div class="stat"><b>3,456</b><span>Markov 状态</span></div>
+        <div class="stat"><b>14,000+</b><span>模型变体</span></div>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg class="hero-svg" viewBox="0 0 640 640" role="img" aria-label="F1-ATPase 的示意：三个 β 亚基、三个 α 亚基和中央 γ；γ 有六个离散角度取向">
+        <defs>
+          <radialGradient id="gB" cx="50%" cy="40%"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#6d28d9"/></radialGradient>
+          <radialGradient id="gA" cx="50%" cy="40%"><stop offset="0" stop-color="#64748b"/><stop offset="1" stop-color="#1e293b"/></radialGradient>
+          <radialGradient id="gG" cx="45%" cy="35%"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#059669"/></radialGradient>
+          <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <circle cx="320" cy="320" r="288" fill="rgba(5,13,25,.35)" stroke="rgba(148,163,184,.20)" stroke-width="1"/>
+        <circle cx="320" cy="320" r="248" fill="none" stroke="rgba(94,234,212,.10)" stroke-width="1" stroke-dasharray="3 9"/>
+        <g opacity=".75">
+          <g transform="rotate(0 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+          <g transform="rotate(80 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+          <g transform="rotate(120 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+          <g transform="rotate(200 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+          <g transform="rotate(240 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+          <g transform="rotate(320 320 320)"><line x1="320" y1="32" x2="320" y2="52" stroke="#5eead4" stroke-width="2"/></g>
+        </g>
+        <!-- alpha lobes -->
+        <g transform="rotate(60 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gA)" stroke="rgba(148,163,184,.5)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="700" fill="#cbd5e1">α</text>
+        </g>
+        <g transform="rotate(180 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gA)" stroke="rgba(148,163,184,.5)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="700" fill="#cbd5e1">α</text>
+        </g>
+        <g transform="rotate(300 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gA)" stroke="rgba(148,163,184,.5)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="700" fill="#cbd5e1">α</text>
+        </g>
+        <!-- beta lobes -->
+        <g transform="rotate(0 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gB)" stroke="rgba(196,181,253,.65)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="800" fill="#f5f3ff">β</text>
+        </g>
+        <g transform="rotate(120 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gB)" stroke="rgba(196,181,253,.65)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="800" fill="#f5f3ff">β</text>
+        </g>
+        <g transform="rotate(240 320 320)">
+          <ellipse cx="320" cy="112" rx="82" ry="58" fill="url(#gB)" stroke="rgba(196,181,253,.65)" stroke-width="1.5"/>
+          <text x="320" y="121" text-anchor="middle" font-size="30" font-weight="800" fill="#f5f3ff">β</text>
+        </g>
+        <!-- rotor -->
+        <g id="heroRotor" style="transform-origin:320px 320px;transition:transform 1.05s cubic-bezier(.22,.8,.28,1)">
+          <circle cx="320" cy="320" r="86" fill="url(#gG)" stroke="rgba(167,243,208,.9)" stroke-width="2" filter="url(#glow)"/>
+          <circle cx="320" cy="320" r="54" fill="rgba(6,78,59,.55)" stroke="rgba(255,255,255,.15)" stroke-width="1"/>
+          <text x="320" y="330" text-anchor="middle" font-size="26" font-weight="800" fill="#ecfdf5">γ</text>
+          <path d="M320 258 L320 146" stroke="#d1fae5" stroke-width="5" stroke-linecap="round"/>
+          <path d="M320 146 L307 168 L320 160 L333 168 Z" fill="#d1fae5"/>
+        </g>
+        <text x="320" y="610" text-anchor="middle" font-size="13" fill="#6f829a" letter-spacing="2">SCHEMATIC · NOT TO SCALE</text>
+      </svg>
+      <div class="readout"><b id="heroAngle">0°</b><small>γ 取向 · 6 个离散状态</small></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="section" id="problem">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">01 / 问题</div>
+          <h2>先把问题说清楚：F1 不是一个刚体</h2>
+          <p>F1 是 ATP 合酶的催化马达：α₃β₃ 环围着 γ 轴转，三个 β 亚基上各有一个催化位点。每转 360° 合成/水解 3 个 ATP；单分子实验看到的是 80°/40° 子步，以及明显的随机性。</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="reveal">
+          <div class="card glow">
+            <h3>一个经典的矛盾</h3>
+            <p>结构生物学说 β 有 open / half-open / closed 三类构象；单分子实验说还要解释 80°/40°、ATP 浓度依赖、以及高于 100% 的“表观效率”。但<strong>三条实验线并没有自动拼成一个统一的动力学模型</strong>。</p>
+          </div>
+          <div class="grid-3" style="margin-top:14px">
+            <div class="card"><div class="num">Q1</div><h3>3 还是 4？</h3><p>β 需要 3 个还是 4 个功能构象？</p></div>
+            <div class="card"><div class="num">Q2</div><h3>bi 还是 tri？</h3><p>几个催化位点同时活跃？</p></div>
+            <div class="card"><div class="num">Q3</div><h3>推，还是整流？</h3><p>ATP 直接“推”γ，还是改变势能后整流热涨落？</p></div>
+          </div>
+          <div class="callout purple reveal">
+            <strong>Chen 的做法：</strong>不先假定唯一路径，而是把所有相关的构象、结合和角度组合都放进一个网络，让实验数据来决定哪些状态、哪些路径、哪些参数是必要的。
+          </div>
+        </div>
+        <div class="card structure-card reveal">
+          <img class="structure-img" src="assets/structure_1bmf.svg" alt="PDB 1BMF 的 F1-ATPase 骨架结构">
+          <div class="caption">PDB 1BMF 的 F1-ATPase 骨架（backbone）。本页的球棍/圆环图是示意，不是原子级结构图。结构图仅用于说明 α₃β₃γ 的整体拓扑。</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="states">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">02 / 状态空间</div>
+          <h2>一个 Markov 状态 = 7 个自由度</h2>
+          <p>模型的状态不是一张结构快照，而是：γ 在哪个角度，以及三个 β 各自处于什么构象、结合了什么核苷酸。把这七个自由度组合起来，就得到整个状态空间。</p>
+        </div>
+      </div>
+      <div class="equation reveal">
+        <span class="dim">状态数 =</span> 6<sub>γ 取向</sub> × ( 4<sub>β 功能构象</sub> × 3<sub>结合态</sub> )<sup>3 个 β</sup> / 3<sub>三重对称</sub> = <strong style="color:#5eead4">3,456</strong>
+      </div>
+      <div class="grid-2">
+        <div class="reveal">
+          <div class="card">
+            <h3>7 个自由度</h3>
+            <p>1 个 γ 角度 + 3 个 β ×（1 个构象 + 1 个结合态）= <span class="mono">7</span>。</p>
+            <div class="state-row">
+              <span class="pill cyan">γ：6 个取向</span>
+              <span class="pill purple">β：4 个构象</span>
+              <span class="pill gold">结合态：3 个</span>
+            </div>
+            <p class="small muted">6 个 γ 取向来自实验上的 80°/40° 子步：0°、80°、120°、200°、240°、320°。每个 β 的三个结合态是 E（apo）、T（ATP）、D（产物）；D 是 ADP、Pi 和 ADP+Pi 的合并有效状态。</p>
+          </div>
+          <div class="callout">
+            <strong>为什么除以 3？</strong>三个 β 亚基在结构上等价；模型利用 F1 的三重旋转对称性，把整体转 120° 后等价的状态合并。否则会重复计数。
+          </div>
+        </div>
+        <div class="reveal">
+          <div class="card">
+            <div class="dial-wrap">
+              <div class="dial">
+                <svg viewBox="0 0 320 320" role="img" aria-label="六个 γ 角度取向的交互式圆盘">
+                  <circle cx="160" cy="160" r="126" fill="rgba(8,20,35,.55)" stroke="rgba(148,163,184,.25)"/>
+                  <circle cx="160" cy="160" r="96" fill="none" stroke="rgba(94,234,212,.12)" stroke-dasharray="3 8"/>
+                  <g opacity=".9">
+                    <g transform="rotate(0 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                    <g transform="rotate(80 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                    <g transform="rotate(120 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                    <g transform="rotate(200 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                    <g transform="rotate(240 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                    <g transform="rotate(320 160 160)"><line x1="160" y1="34" x2="160" y2="50" stroke="#5eead4" stroke-width="2"/></g>
+                  </g>
+                  <g id="dialRotor" style="transform-origin:160px 160px;transition:transform .65s cubic-bezier(.22,.8,.28,1)">
+                    <circle cx="160" cy="160" r="56" fill="rgba(5,150,105,.55)" stroke="#a7f3d0" stroke-width="1.5"/>
+                    <text x="160" y="168" text-anchor="middle" font-size="20" font-weight="800" fill="#ecfdf5">γ</text>
+                    <path d="M160 122 L160 64" stroke="#d1fae5" stroke-width="4" stroke-linecap="round"/>
+                    <path d="M160 64 L150 82 L160 76 L170 82 Z" fill="#d1fae5"/>
+                  </g>
+                </svg>
+              </div>
+              <div>
+                <div class="angle-readout"><span id="dialValue">0°</span><small id="dialState">γ 取向 · state 1 / 6</small></div>
+                <div class="angle-buttons" aria-label="选择 γ 角度">
+                  <button class="angle-btn active" data-angle="0">0°</button>
+                  <button class="angle-btn" data-angle="80">80°</button>
+                  <button class="angle-btn" data-angle="120">120°</button>
+                  <button class="angle-btn" data-angle="200">200°</button>
+                  <button class="angle-btn" data-angle="240">240°</button>
+                  <button class="angle-btn" data-angle="320">320°</button>
+                </div>
+                <p class="small muted" style="margin:12px 0 0">点按钮切换 γ 的离散角度。这里的 80° 与 40° 是子步；不是连续平滑旋转。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:18px">
+        <div class="card reveal"><div class="num">3,456</div><h3>4β 模型</h3><p>6 × (4×3)³ / 3。每个 β 有 4 个功能构象和 3 个结合态。</p></div>
+        <div class="card reveal"><div class="num">1,458</div><h3>3β 对比模型</h3><p>6 × (3×3)³ / 3。只有 o/h/c 三个构象；后续被证明不够。</p></div>
+        <div class="card reveal"><div class="num">3</div><h3>β 亚基数量</h3><p>“4β”不是 4 个 β 亚基；是每个 β 有 4 个功能构象。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="beta">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">03 / 四个 β 构象</div>
+          <h2>第四个，不是第四个 β 亚基</h2>
+          <p>F1 仍然只有 3 个 β 亚基。这里的“4β”指<strong>每个 β 可以处于 4 种功能上不同的构象</strong>：开放 o、半开 h、以及两个闭合 c1 / c2。</p>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="card beta-card reveal">
+          <div class="beta-top"><span class="beta-letter">o</span><span class="pill">open</span></div>
+          <svg class="beta-svg" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 22 Q60 2 102 22"/><path d="M18 62 Q60 82 102 62"/></svg>
+          <h3>开放</h3>
+          <p>催化位点大幅张开，核苷酸亲和力低；等待 ATP 结合。</p>
+        </div>
+        <div class="card beta-card reveal">
+          <div class="beta-top"><span class="beta-letter">h</span><span class="pill">half</span></div>
+          <svg class="beta-svg" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 27 Q60 8 102 27"/><path d="M18 57 Q60 76 102 57"/></svg>
+          <h3>半开 / 半闭</h3>
+          <p>o 和 c 之间的中间构象；催化循环里的构象过渡。</p>
+        </div>
+        <div class="card beta-card reveal">
+          <div class="beta-top"><span class="beta-letter">c1</span><span class="pill purple">closed</span></div>
+          <svg class="beta-svg" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 33 Q60 22 102 33"/><path d="M18 49 Q60 60 102 49"/></svg>
+          <h3>闭合 1</h3>
+          <p>第一个闭合构象。与 c2 在结构上相似，但功能上不等价。</p>
+        </div>
+        <div class="card beta-card reveal">
+          <div class="beta-top"><span class="beta-letter">c2</span><span class="pill purple">closed</span></div>
+          <svg class="beta-svg" viewBox="0 0 120 80" aria-hidden="true"><path d="M18 34 Q60 24 102 34"/><path d="M18 48 Q60 58 102 48"/></svg>
+          <h3>闭合 2</h3>
+          <p>第二个闭合构象。第四个构象不是“多余”，而是模型选择的结果。</p>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:20px">
+        <div class="card glow reveal">
+          <h3>为什么需要两个闭合构象？</h3>
+          <p>结构上，β<sub>TP</sub> 和 β<sub>DP</sub> 都是 closed；但它们在催化界面、与相邻 α 的相互作用、以及催化角色上并不完全相同。模型把两个闭合构象分开，发现<strong>三构象模型无法同时满足实验约束</strong>，而四构象模型可以。</p>
+          <div class="callout gold" style="margin-bottom:0"><strong>模型选择，不是直接证明。</strong>“4β 是必要的”是相对这组数据、这组候选模型和这个交叉验证方案说的；不是“结构上直接看到四种”。</div>
+        </div>
+        <div class="card reveal">
+          <h3>核苷酸结合的 β 更偏好闭合</h3>
+          <p>Chen 的模型还给出一个具体结论：结合了核苷酸的 β 在能量上更偏好 closed 构象。这解决了过去“核苷酸到底稳定开放还是闭合”的争论之一。</p>
+          <div class="state-row">
+            <span class="pill cyan">o：低亲和</span>
+            <span class="pill purple">c1/c2：高亲和 / 催化</span>
+            <span class="pill gold">T → 更偏 closed</span>
+          </div>
+          <p class="small muted">模型用自由能而不是刚性“锁”来描述这种偏好：闭合的稳定程度取决于 β 的构象、结合态和 γ 的相互作用。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="network">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">04 / Markov 网络</div>
+          <h2>一次只改一个自由度</h2>
+          <p>这些状态如何互相转化？Chen 的规则很克制：每次只允许改变一个自由度——要么 γ 转一步，要么一个 β 改构象，要么结合/解离，要么水解/合成。所有边都可逆。</p>
+        </div>
+      </div>
+      <div class="moves reveal">
+        <span class="move">γ 转动：80° / 40°</span>
+        <span class="move">β 构象：o ↔ h ↔ c1/c2</span>
+        <span class="move">结合/解离：ATP、ADP/Pi</span>
+        <span class="move">化学：ATP ⇌ ADP + Pi</span>
+      </div>
+      <div class="path reveal">
+        <div class="path-node"><b>状态 A</b>γ 在 0°，某个 β 在 o，E 结合态</div>
+        <div class="path-arrow">→</div>
+        <div class="path-node"><b>状态 B</b>只改 γ：转到 80°；其余自由度不变</div>
+        <div class="path-arrow">→</div>
+        <div class="path-node"><b>状态 C</b>只改 β：某个 β 发生构象变化</div>
+        <div class="path-arrow">→</div>
+        <div class="path-node"><b>状态 D</b>只改结合态：ATP 结合 / 水解 / 解离</div>
+      </div>
+      <div class="grid-2">
+        <div class="reveal">
+          <div class="equation">
+            <div>k<sub>i→j</sub> = ν · exp[ −(G<sup>‡</sup><sub>ij</sub> − G<sub>i</sub>) / k<sub>B</sub>T ]</div>
+            <div style="margin-top:10px">k<sub>i→j</sub> / k<sub>j→i</sub> = exp[ −(G<sub>j</sub> − G<sub>i</sub>) / k<sub>B</sub>T ]</div>
+            <div class="dim" style="margin-top:10px">局部细致平衡：每一条边都满足；整体可以是非平衡。</div>
+          </div>
+          <div class="callout">
+            <strong>NESS：</strong>外部 ATP/ADP 储库维持化学势差，所以系统处于<strong>非平衡稳态</strong>。每一条边仍然局部可逆，但整个网络可以有净流——这就是“旋转”和“ATP 周转”。
+          </div>
+        </div>
+        <div class="reveal">
+          <div class="card">
+            <h3>它不像一条传送带</h3>
+            <p>模型不规定“ATP 结合后必然走某一条路径”。它把所有组合都放进去，让过渡态自由能和外部化学势决定哪条路径、哪个方向在给定条件下被动力学选中。</p>
+            <p style="margin-top:10px">所以同一个模型可以同时解释：ATP 浓度变化、不同负载、以及随机的个别轨迹。</p>
+          </div>
+          <div class="card" style="margin-top:12px">
+            <h3>D 态：把两个产物合并</h3>
+            <p>为了保持模型最小，ADP、Pi、ADP+Pi 被合并成一个有效产物态 <span class="mono">D</span>。产物释放通过“先开口、再解离”的两步有效描述。这是一个<strong>近似</strong>，不是把两个产物当作同一个化学事件。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="selection">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">05 / 训练与选择</div>
+          <h2>14,000+ 个变体，最后留下一个 4β 模型</h2>
+          <p>Chen 的工作不只是“拟合一个模型”，而是先构造一大类候选模型，再用实验数据和交叉验证决定哪一个最小、最够用。</p>
+        </div>
+      </div>
+      <div class="data-grid reveal">
+        <div class="data-item"><b>滴定曲线</b><span>ATP/ADP 依赖的结合与周转</span></div>
+        <div class="data-item"><b>近 100% 耦合效率</b><span>单分子旋转的化学计量约束</span></div>
+        <div class="data-item"><b>共识的化学-力学耦合方案</b><span>80°/40°、3 ATP/360°、顺序</span></div>
+        <div class="data-item"><b>单分子观察</b><span>随机性、停留、反向/负载</span></div>
+      </div>
+      <div class="funnel reveal">
+        <div class="funnel-step"><div class="n">600</div><div class="label">β–γ 限制组合</div></div>
+        <div class="funnel-step"><div class="n">14,000+</div><div class="label">ohc 模型变体</div></div>
+        <div class="funnel-step"><div class="n">Bayes</div><div class="label">贝叶斯参数搜索</div></div>
+        <div class="funnel-step"><div class="n">4β</div><div class="label">交叉验证后的最小模型</div></div>
+      </div>
+      <div class="dot-wrap reveal">
+        <canvas id="variantDots" aria-label="14,000 个候选模型变体的示意点阵"></canvas>
+        <div class="caption">每个点代表一个候选模型/参数化；点阵是示意，不是严格的模型编号。实际搜索空间超过 14,000 个变体，且用交叉验证比较。</div>
+      </div>
+      <div class="grid-3">
+        <div class="card reveal"><div class="num">20</div><h3>参数</h3><p>构象自由能、结合自由能、γ–β 相互作用与能垒等；这是有效参数，不是原子级力场。</p></div>
+        <div class="card reveal"><div class="num">Bayes</div><h3>不是手调</h3><p>贝叶斯推断 + 交叉验证，用来比较模型类，而不是只给单个模型找最优参数。</p></div>
+        <div class="card reveal"><div class="num">4β</div><h3>最小性结论</h3><p>3β 的 ohc 变体无法同时解释数据；4β 的 ohc1c2 变体可以。</p></div>
+      </div>
+      <div class="callout gold reveal"><strong>注意：</strong>“4β 是必要的”是模型选择结论。它依赖候选空间、训练数据、交叉验证方案；不是从结构图上直接读出来的。</div>
+    </div>
+  </section>
+
+  <section class="section" id="results">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">06 / 结果</div>
+          <h2>它解释了什么</h2>
+          <p>这个模型的卖点不是单一数字，而是把三类长期争论放进同一个热力学一致的框架里，并给出可检验的动力学图景。</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="reveal">
+          <div class="card glow">
+            <span class="pill cyan">结果 1</span>
+            <h3 style="margin-top:12px">bi-site 与 tri-site 不是二选一</h3>
+            <p>模型同时允许两种路径；它们的相对贡献随 ATP 浓度改变。也就是说，所谓 bi-site / tri-site 争议，不是“谁对谁错”，而是<strong>条件不同、路径占比不同</strong>。</p>
+            <div class="state-row" aria-label="bi-site 与 tri-site 的示意">
+              <span class="pill gold">bi-site：两个位点参与</span>
+              <span class="pill purple">tri-site：三个位点参与</span>
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <span class="pill purple">结果 2</span>
+            <h3 style="margin-top:12px">核苷酸结合的 β 更偏好闭合</h3>
+            <p>这把“结合核苷酸到底稳定开放还是闭合”的长期争论，变成了一个可由自由能参数和实验拟合检验的结论。</p>
+          </div>
+        </div>
+        <div class="reveal">
+          <div class="ratchet-wrap">
+            <div class="ratchet-controls">
+              <div><strong>Brownian ratchet</strong> <span class="status" id="ratchetStatus">ATP 驱动：关</span></div>
+              <button class="btn" id="ratchetToggle" type="button">加入 ATP 驱动</button>
+            </div>
+            <canvas id="ratchetCanvas" aria-label="Brownian ratchet 的 washboard 势能示意"></canvas>
+            <div class="caption">卡通示意：倾斜的周期势能 + 热涨落。Chen 模型的实际势能来自状态自由能和能垒，不是这张示意图的固定参数。</div>
+          </div>
+          <div class="card">
+            <span class="pill gold">结果 3</span>
+            <h3 style="margin-top:12px">Brownian ratchet，而不是刚性 power stroke</h3>
+            <p>ATP 水解不是把 γ 像活塞一样直接推过去；它改变 β 的亲和力和构象，让 γ 的随机热涨落在不对称势能中被<strong>整流</strong>成净方向。中心想法是：方向不是靠硬性单向阀，而是靠自由能地形 + 化学势偏置。</p>
+          </div>
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:18px">
+        <div class="card reveal"><div class="num">&gt;120°</div><h3>一次水解，可以超过一个子步</h3><p>模型解释：一次 ATP 水解事件可以触发大于 120° 的旋转；不是每个水解事件都机械地等于 120° 的刚性步。</p></div>
+        <div class="card reveal"><div class="num">&gt;100%</div><h3>表观效率</h3><p>因此可以出现“表观超过 100% 效率”的读法；但完整 360° 循环仍对应 3 ATP，整体循环不违反热力学。</p></div>
+        <div class="card reveal"><div class="num">4β</div><h3>最小模型</h3><p>3β 模型不能同时满足数据；4β 最小模型可以。这同时解释了多个已有实验约束。</p></div>
+      </div>
+      <div class="callout purple reveal"><strong>一句话：</strong>Chen 的模型把“结构状态、单分子随机性、ATP 化学计量”三者统一为一张可逆的 Markov 网络，并用模型选择给出一个最小的 4β 版本。</div>
+    </div>
+  </section>
+
+  <section class="section" id="limits">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div>
+          <div class="kicker">07 / 边界</div>
+          <h2>它能做什么，不能做什么</h2>
+          <p>这是一个 F1 模型，不是完整 ATP 合酶模型。把它放到“全过程 ATP 合酶”的语境里，必须明确它的边界。</p>
+        </div>
+      </div>
+      <div class="limit-grid reveal">
+        <div class="limit-item"><span class="x">×</span><p><b>只包含 F1。</b>没有 F0 的质子化/去质子化、c 环旋转、膜电势和 pH 耦合。</p></div>
+        <div class="limit-item"><span class="x">×</span><p><b>只针对 EF1 / TF1。</b>其他物种（如 bMF1、hMF1）有不同子步和短 dwell；不能直接当作普适模型。</p></div>
+        <div class="limit-item"><span class="x">×</span><p><b>D 是有效产物态。</b>ADP、Pi、ADP+Pi 被合并；不是逐个产物释放的完整化学网络。</p></div>
+        <div class="limit-item"><span class="x">×</span><p><b>没有长程 α–β 别构。</b>模型只显式包含 γ–β 相互作用；长程 α–β 耦合被省略。</p></div>
+        <div class="limit-item"><span class="x">×</span><p><b>4β 是模型选择。</b>不是直接的结构观测；(c1/c2) 的功能区分需要独立检验。</p></div>
+        <div class="limit-item"><span class="x">×</span><p><b>不是全原子。</b>参数是有效的自由能/能垒，而不是原子力场；动力学是 Markov/KMC 层面的。</p></div>
+      </div>
+      <div class="compare reveal" style="margin-top:22px">
+        <h3>同年的另一个 F1 模型</h3>
+        <p><strong>Kubo、Noji、Takada 2026</strong> 也做了一个 F1 完整循环模型，但走的是另一条路：直接用实验测得的角度依赖速率，要求热力学一致，并引入一个隐藏的 <em>tri-site intermediate</em>。它同样只覆盖 F1，而且隐藏状态与 Chen 的 4β 方案并不一致。这说明 2026 年的 F1 状态空间仍未完全收敛。</p>
+      </div>
+      <div class="callout gold reveal" style="margin-top:22px">
+        <strong>所以：</strong>Chen 的模型是“F1 的最小 Markov 模型”，不是“ATP 合酶全过程的统一模型”。要走到完整 F1Fo，还需要把 F0 的质子化学、c 环旋转、弹性 stalk 和 F1 的核苷酸化学放进同一个热力学一致的状态网络。
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap foot-grid">
+    <div>
+      <div style="color:#cbd5e1;font-weight:700;margin-bottom:4px">F1-ATPase 的最小 Markov 模型</div>
+      <div>基于 Chen &amp; Grubmüller, <em>Nature Communications</em> 17, 5310 (2026)。本页为教学性图解；示意图不是论文原始图，Brownian ratchet 动画和点阵均为说明性示意。</div>
+    </div>
+    <div>
+      <div><a href="https://www.nature.com/articles/s41467-026-73844-0" target="_blank" rel="noopener">论文 ↗</a> · <a href="https://github.com/YixinChen95/MarkovianF1" target="_blank" rel="noopener">代码 ↗</a> · <a href="https://www.biorxiv.org/content/10.1101/2025.06.26.661389v2" target="_blank" rel="noopener">bioRxiv 预印本 ↗</a></div>
+      <div style="margin-top:4px">结构参考：PDB 1BMF。页面设计与文字：基于论文内容的中文解读。</div>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  document.documentElement.classList.add('js');
+
+  // Reveal on scroll
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var els = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window && !reduce) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, {threshold:0.12, rootMargin:'0px 0px -40px 0px'});
+    els.forEach(function(el){ io.observe(el); });
+    setTimeout(function(){ els.forEach(function(el){ el.classList.add('in'); }); }, 1800);
+  } else {
+    els.forEach(function(el){ el.classList.add('in'); });
+  }
+
+  // Hero rotor: step through six states
+  var heroRotor = document.getElementById('heroRotor');
+  var heroAngle = document.getElementById('heroAngle');
+  var states = [0,80,120,200,240,320];
+  var hi = 0;
+  function setHero(a){ if(heroRotor) heroRotor.style.transform = 'rotate(' + a + 'deg)'; if(heroAngle) heroAngle.textContent = a + '°'; }
+  if (heroRotor && !reduce) {
+    setHero(0);
+    setInterval(function(){ hi = (hi + 1) % states.length; setHero(states[hi]); }, 1300);
+  } else if (heroRotor) {
+    setHero(0);
+  }
+
+  // Interactive dial
+  var dialRotor = document.getElementById('dialRotor');
+  var dialValue = document.getElementById('dialValue');
+  var dialState = document.getElementById('dialState');
+  var btns = document.querySelectorAll('.angle-btn');
+  function setDial(a, idx){
+    if(dialRotor) dialRotor.style.transform = 'rotate(' + a + 'deg)';
+    if(dialValue) dialValue.textContent = a + '°';
+    if(dialState) dialState.textContent = 'γ 取向 · state ' + (idx + 1) + ' / 6';
+    btns.forEach(function(b){ b.classList.toggle('active', b.dataset.angle === String(a)); });
+  }
+  btns.forEach(function(b, idx){
+    b.addEventListener('click', function(){ setDial(Number(b.dataset.angle), idx); });
+  });
+  setDial(0, 0);
+
+  // 14,000+ variant dots
+  (function(){
+    var c = document.getElementById('variantDots');
+    if(!c) return;
+    var ctx = c.getContext('2d');
+    function draw(){
+      var rect = c.getBoundingClientRect();
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      c.width = Math.max(300, Math.floor(rect.width * dpr));
+      c.height = Math.floor(220 * dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      var W = rect.width, H = 220;
+      ctx.clearRect(0,0,W,H);
+      var cols = 140, rows = 100, total = 14000;
+      var pad = 14;
+      var dx = (W - pad*2) / (cols - 1);
+      var dy = (H - pad*2) / (rows - 1);
+      for(var i=0;i<total;i++){
+        var col = i % cols, row = Math.floor(i / cols);
+        var x = pad + col * dx, y = pad + row * dy;
+        var t = i / total;
+        ctx.fillStyle = t < 0.55 ? 'rgba(94,234,212,.35)' : (t < 0.85 ? 'rgba(167,139,250,.32)' : 'rgba(251,191,36,.30)');
+        ctx.fillRect(x, y, 1.25, 1.25);
+      }
+    }
+    draw();
+    window.addEventListener('resize', draw);
+  })();
+
+  // Brownian ratchet canvas
+  (function(){
+    var c = document.getElementById('ratchetCanvas');
+    if(!c) return;
+    var ctx = c.getContext('2d');
+    var btn = document.getElementById('ratchetToggle');
+    var status = document.getElementById('ratchetStatus');
+    var x = 0.5, drive = 0, target = 0;
+    var A = 0.34, k = 3, mobility = 1.0, kT = 0.028, dt = 1/60;
+    var last = 0, W = 600, H = 220;
+    function gauss(){
+      var u=0,v=0; while(u===0) u=Math.random(); while(v===0) v=Math.random();
+      return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+    }
+    function deriv(z){ return -A*2*Math.PI*k*Math.sin(2*Math.PI*k*z) - drive; }
+    function U(z){ return A*Math.cos(2*Math.PI*k*z) - drive*z; }
+    function resize(){
+      var rect = c.getBoundingClientRect();
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      W = Math.max(300, rect.width); H = 220;
+      c.width = Math.floor(W*dpr); c.height = Math.floor(H*dpr);
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    function draw(){
+      ctx.clearRect(0,0,W,H);
+      var pad = 18;
+      var y0 = H*0.55, scale = H*0.52;
+      // potential
+      ctx.beginPath();
+      for(var px=0; px<=W; px+=2){
+        var z = (px - pad) / (W - 2*pad);
+        if(z<0) z=0; if(z>1) z=1;
+        var yy = y0 - U(z)*scale;
+        if(px===0) ctx.moveTo(px,yy); else ctx.lineTo(px,yy);
+      }
+      ctx.strokeStyle = 'rgba(94,234,212,.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // glow line
+      ctx.strokeStyle = 'rgba(94,234,212,.16)';
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      // ball
+      var bx = pad + x*(W-2*pad);
+      var by = y0 - U(x)*scale;
+      ctx.beginPath(); ctx.arc(bx, by, 15, 0, Math.PI*2);
+      ctx.fillStyle = 'rgba(251,191,36,.20)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(bx, by, 8, 0, Math.PI*2);
+      ctx.fillStyle = '#fbbf24'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth=1; ctx.stroke();
+      // arrow
+      ctx.fillStyle = 'rgba(232,240,251,.5)';
+      ctx.font = '12px sans-serif';
+      ctx.fillText('热涨落 + 倾斜势能', pad, 22);
+    }
+    function loop(){
+      drive += (target - drive) * 0.045;
+      x += -mobility * deriv(x) * dt + Math.sqrt(2*mobility*kT*dt) * gauss();
+      if(x < 0.01) x = 0.01;
+      if(x > 0.99) x = 0.02;
+      draw();
+      requestAnimationFrame(loop);
+    }
+    function setBtn(){
+      if(target > 0.05){ btn.textContent = '停止 ATP 驱动'; status.textContent = 'ATP 驱动：开'; }
+      else { btn.textContent = '加入 ATP 驱动'; status.textContent = 'ATP 驱动：关'; }
+    }
+    if(btn){ btn.addEventListener('click', function(){ target = target > 0.05 ? 0 : 0.14; setBtn(); }); }
+    resize();
+    if(!reduce){ requestAnimationFrame(loop); } else { draw(); }
+    window.addEventListener('resize', function(){ resize(); draw(); });
+  })();
+})();
+</script>
+</body>
+</html>
